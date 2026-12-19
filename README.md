@@ -2,21 +2,23 @@
 
 [![Build](https://github.com/mervenurgumustas/Socket-Programming/actions/workflows/build.yml/badge.svg)](https://github.com/mervenurgumustas/Socket-Programming/actions/workflows/build.yml)
 
-C dilinde, **Winsock2** kullanılarak yazılmış basit bir **TCP istemci–sunucu** uygulaması. Sunucu bir pastanenin ürün stoklarını tutar; istemci menüden ürün seçerek stok bilgisini sunucudan sorgular.
+C dilinde, **Winsock2** kullanılarak yazılmış basit bir **TCP istemci–sunucu** uygulaması. Sunucu bir pastanenin ürün stoklarını tutar; istemciler menüden stok sorgular ve satış yapar. Sunucu birden fazla istemciye aynı anda hizmet verir.
 
 ## Özellikler
 
 - TCP soket üzerinden istemci–sunucu iletişimi (port `8080`)
-- Metin tabanlı basit istek/yanıt protokolü
-- Sunucu, bir istemci ayrıldıktan sonra yeni bağlantıları kabul etmeye devam eder
+- **Çoklu istemci:** her bağlantı ayrı bir thread'de işlenir, istemciler birbirini beklemez
+- **Stok satışı:** satışlar ortak stoktan düşülür; stok bir kilitle (critical section) korunduğu için aynı anda yapılan satışlar stoğu tutarsız hâle getiremez ve stok asla eksiye düşmez
+- Satır tabanlı (`\n` ile ayrılan) metin protokolü; `telnet` veya `ncat` ile de denenebilir
+- Sunucu kaydında her istemci numarası ve adresiyle görünür (`[#3] SATIŞ: 2 adet Kek, kalan 58`)
 - Türkçe karakter desteği (konsol UTF-8 moduna alınır)
 
 ## Proje Yapısı
 
 ```
 .
-├── server.c      # Stokları tutan ve istekleri yanıtlayan sunucu
-├── client.c      # Menü üzerinden sorgu gönderen istemci
+├── server.c      # Stokları tutan, çoklu istemciye hizmet veren sunucu
+├── client.c      # Menü üzerinden sorgu ve satış yapan istemci
 ├── README.md
 └── .github/
     └── workflows/
@@ -105,7 +107,7 @@ cl client.c
    client.exe
    ```
 
-   Bağlantı kurulunca `Sunucuya bağlanıldı.` mesajı ve menü görünür.
+   Bağlantı kurulunca `Sunucuya bağlanıldı (127.0.0.1:8080).` mesajı ve menü görünür. Çoklu istemciyi denemek için birkaç terminalde daha `client.exe` açabilirsiniz.
 
 3. İstemci menüsünden bir numara girip Enter'a basın:
 
@@ -116,14 +118,27 @@ cl client.c
    3. Poğaça stok
    4. Börek stok
    5. Yaş pasta stok
-   6. Çıkış
+   6. Tüm stokları listele
+   7. Ürün sat
+   0. Çıkış
    Seçiminizi yapın: 1
    Sunucudan gelen yanıt: Kek stoğu: 60
    ```
 
-   Menü her yanıttan sonra tekrar gösterilir; 1–6 dışındaki girişlerde `Geçersiz seçim!` uyarısı çıkar.
+   Satış için **7**'yi seçin, ardından ürün numarasını ve adedi girin:
 
-4. İşiniz bitince **6** ile istemciden çıkın. Sunucu çalışmaya devam eder ve yeni bir istemci bağlantısı bekler. Sunucuyu kapatmak için kendi penceresinde `Ctrl+C` tuşlarına basın.
+   ```
+   Seçiminizi yapın: 7
+   Hangi ürün satılacak?
+   ...
+   Ürün: 1
+   Adet: 3
+   Sunucudan gelen yanıt: Satış başarılı: 3 adet Kek satıldı. Kalan stok: 57
+   ```
+
+   Stoktan fazla satış istenirse sunucu `HATA: Yetersiz stok...` yanıtı verir ve stok değişmez. Menü her yanıttan sonra tekrar gösterilir.
+
+4. İşiniz bitince **0** ile istemciden çıkın. Sunucu çalışmaya devam eder ve yeni bir istemci bağlantısı bekler. Sunucuyu kapatmak için kendi penceresinde `Ctrl+C` tuşlarına basın.
 
 > PowerShell'de programları `.\server.exe` ve `.\client.exe` şeklinde başlatmanız gerekir.
 
@@ -136,28 +151,30 @@ cl client.c
 | `gcc` komutu bulunamıyor | Derleyici kurulu değil veya `PATH`'e eklenmemiş. [Kurulum](#2-derleyiciyi-kurun) adımına bakın. |
 | Türkçe karakterler bozuk görünüyor | Windows Terminal veya güncel bir konsol kullanın; eski `cmd` yazı tipleri UTF-8 karakterleri gösteremeyebilir. |
 
-> İstemci varsayılan olarak `127.0.0.1` adresine bağlanır. Farklı bir makinedeki sunucuya bağlanmak için `client.c` içindeki `inet_addr("127.0.0.1")` değerini değiştirin. Windows Güvenlik Duvarı'nın 8080 portuna izin vermesi gerekebilir.
+> İstemci varsayılan olarak `127.0.0.1` adresine bağlanır. Farklı bir makinedeki sunucuya bağlanmak için IP adresini parametre olarak verin: `client.exe 192.168.1.20`. Windows Güvenlik Duvarı'nın 8080 portuna izin vermesi gerekebilir.
 
 ## Protokol
 
-İstemci sunucuya düz metin komutlar gönderir, sunucu metin yanıt döner.
+Her istek ve her yanıt tek satırdır ve `\n` ile biter (`\r\n` de kabul edilir). Komutlar büyük/küçük harf duyarsızdır. Hata yanıtları `HATA:` ile başlar.
 
-| Komut        | Açıklama                    | Örnek yanıt              |
-|--------------|-----------------------------|--------------------------|
-| `KEK`        | Kek stoğu                   | `Kek stoğu: 60`          |
-| `POGACA`     | Poğaça stoğu                | `Poğaça stoğu: 40`       |
-| `BOREK`      | Börek stoğu                 | `Börek stoğu: 30`        |
-| `MEYVE_SUYU` | Meyve suyu stoğu            | `Meyve suyu stoğu: 65`   |
-| `YAS_PASTA`  | Yaş pasta stoğu             | `Yaş pasta stoğu: 12`    |
-| `EXIT`       | Bağlantıyı sonlandırır      | —                        |
-| *diğer*      | Tanımsız komut              | `Bilinmeyen istek: ...`  |
+| Komut                  | Açıklama                       | Örnek yanıt |
+|------------------------|--------------------------------|-------------|
+| `<URUN>`               | Ürünün stoğunu sorgular        | `Kek stoğu: 60` |
+| `LISTE`                | Tüm stokları listeler          | `Kek: 60 \| Meyve suyu: 65 \| Poğaça: 40 \| Börek: 30 \| Yaş pasta: 12` |
+| `SAT <URUN> <ADET>`    | Stoktan satış yapar            | `Satış başarılı: 3 adet Kek satıldı. Kalan stok: 57` |
+| `EXIT`                 | Bağlantıyı sonlandırır         | — |
 
-Stok değerleri `server.c` içinde sabit olarak tanımlıdır.
+Ürün kodları: `KEK`, `MEYVE_SUYU`, `POGACA`, `BOREK`, `YAS_PASTA`.
+
+Olası hata yanıtları: `HATA: Yetersiz stok...`, `HATA: Bilinmeyen ürün...`, `HATA: Geçersiz adet...`, `HATA: Kullanım: SAT <URUN> <ADET>`, `HATA: Bilinmeyen istek...`.
+
+Başlangıç stokları `server.c` içindeki `urunler` tablosunda tanımlıdır.
 
 ## Sınırlamalar
 
-- Sunucu aynı anda yalnızca **bir** istemciye hizmet verir (çoklu iş parçacığı yok).
-- Stoklar yalnızca okunur; ekleme/azaltma işlemi yoktur ve veriler kalıcı değildir.
+- Stoklar bellekte tutulur; sunucu kapanınca başlangıç değerlerine döner.
+- Stok ekleme (tedarik) komutu yoktur, yalnızca satış yapılabilir.
+- Her istemci için bir thread açılır; çok sayıda eşzamanlı bağlantı için thread havuzu veya `select()`/IOCP daha uygun olur.
 - Yalnızca Windows'ta çalışır.
 
 ## Lisans
