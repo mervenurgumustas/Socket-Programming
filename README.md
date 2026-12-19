@@ -1,5 +1,7 @@
 # Socket Stok Takip Sistemi
 
+[![Build](https://github.com/mervenurgumustas/Socket-Programming/actions/workflows/build.yml/badge.svg)](https://github.com/mervenurgumustas/Socket-Programming/actions/workflows/build.yml)
+
 C dilinde, **Winsock2** kullanılarak yazılmış basit bir **TCP istemci–sunucu** uygulaması. Sunucu bir pastanenin ürün stoklarını tutar; istemci menüden ürün seçerek stok bilgisini sunucudan sorgular.
 
 ## Özellikler
