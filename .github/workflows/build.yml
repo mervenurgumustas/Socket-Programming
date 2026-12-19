@@ -1,0 +1,26 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Derle (GCC / MinGW)
+        shell: bash
+        run: |
+          gcc -Wall -Wextra server.c -o server.exe -lws2_32
+          gcc -Wall -Wextra client.c -o client.exe -lws2_32
+
+      - name: Derlenmiş dosyaları yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: socket-stok-takip
+          path: |
+            server.exe
+            client.exe

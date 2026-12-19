@@ -1,0 +1,30 @@
+# Derlenmiş dosyalar
+*.exe
+*.o
+*.obj
+*.out
+*.a
+*.lib
+*.dll
+*.pdb
+*.ilk
+*.exp
+
+# Derleme klasörleri
+build/
+bin/
+obj/
+Debug/
+Release/
+x64/
+
+# Editör / IDE
+.vscode/
+.idea/
+.vs/
+*.swp
+
+# İşletim sistemi
+Thumbs.db
+Desktop.ini
+.DS_Store
